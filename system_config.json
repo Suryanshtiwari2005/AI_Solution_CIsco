@@ -1,0 +1,32 @@
+{
+    "app_name": "NetSage AI",
+    "version": "1.0.0",
+    "description": "AI-Assisted Network Diagnostic Platform with Human-in-the-Loop Verification",
+    "model": {
+        "provider": "google",
+        "name": "gemini-2.0-flash",
+        "temperature": 0.3,
+        "max_tokens": 2048
+    },
+    "data": {
+        "cases_path": "data/cases.csv",
+        "prompt_path": "prompts/diagnose_prompt.md",
+        "audit_log_path": "docs/model_audit_log.md"
+    },
+    "checker": {
+        "enabled": true,
+        "severity_levels": ["Critical", "High", "Medium", "Low"],
+        "run_before_ai": true
+    },
+    "hitl": {
+        "require_review": true,
+        "allowed_actions": ["approve", "edit", "reject"],
+        "log_all_decisions": true
+    },
+    "thresholds": {
+        "confidence_high": 0.8,
+        "confidence_medium": 0.5,
+        "confidence_low": 0.0,
+        "min_evidence_length": 20
+    }
+}

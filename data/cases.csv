@@ -1,0 +1,267 @@
+case_id,symptom,topology_note,show_outputs,expected_fault,osi_layer,concept_tag,severity
+NET-001,PC1 in VLAN 10 cannot ping PC2 in VLAN 10,Two switches connected via access link instead of trunk,"Switch1#show vlan brief
+1    default                          active    Fa0/1, Fa0/2, Fa0/3
+10   Sales                            active    Fa0/10
+
+Switch1#show interfaces fastEthernet 0/1 switchport
+Name: Fa0/1
+Switchport: Enabled
+Administrative Mode: static access
+Operational Mode: static access
+Access Mode VLAN: 1 (default)",Link between switches is configured as access mode on default VLAN instead of a trunk or VLAN 10,Layer 2,VLAN,Medium
+NET-002,PC cannot get IP address from DHCP server,Router configured as DHCP server for VLAN 20,"Router#show run | section dhcp
+ip dhcp pool VLAN20
+ network 192.168.20.0 255.255.255.0
+ default-router 192.168.20.254
+
+Router#show ip interface brief
+Interface              IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0.20  192.168.20.1    YES manual up                    up",DHCP default-router (192.168.20.254) does not match sub-interface IP (192.168.20.1),Layer 3,DHCP,High
+NET-003,PC1 cannot reach Server1 in VLAN 30,Router-on-a-stick with 3 VLANs,"Router#show ip interface brief
+Interface              IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0     unassigned      YES unset  up                    up
+GigabitEthernet0/0.10  192.168.10.1    YES manual up                    up
+GigabitEthernet0/0.30  192.168.30.1    YES manual administratively down down",Sub-interface GigabitEthernet0/0.30 is administratively down,Layer 1,Inter-VLAN Routing,High
+NET-004,Website www.example.com not loading,PC connected to switch DNS server on remote network,"C:\>ping 8.8.8.8
+Reply from 8.8.8.8: bytes=32 time=5ms TTL=115
+
+C:\>nslookup www.example.com
+DNS request timed out.
+    timeout was 2 seconds.
+Server:  UnKnown
+Address:  192.168.1.100",PC has incorrect DNS server IP configured or DNS server is unreachable/down,Layer 7,DNS,High
+NET-005,Branch router cannot ping HQ router serial interface,Point-to-point serial link between Branch and HQ,"Branch#show interfaces serial 0/0/0
+Serial0/0/0 is up, line protocol is down (disabled)
+  Hardware is WIC-2T
+  Internet address is 10.1.1.2/30
+  Encapsulation PPP, LCP closed
+  Keepalive set (10 sec)",Encapsulation mismatch or PPP authentication failure (line protocol down),Layer 2,Interface down,Critical
+NET-006,Hosts in subnet 192.168.5.0/24 cannot access the internet,Router performing NAT Overload (PAT),"Router#show ip nat statistics
+Total active translations: 0 (0 static, 0 dynamic; 0 extended)
+
+Router#show access-lists
+Standard IP access list 1
+    10 permit 192.168.1.0, wildcard bits 0.0.0.255
+
+Router#show run | inc ip nat inside source
+ip nat inside source list 1 interface GigabitEthernet0/1 overload",NAT access-list 1 does not include the 192.168.5.0 subnet,Layer 3,NAT,High
+NET-007,Ping from PC1 (10.0.1.10) to PC2 (10.0.2.10) fails,Two routers connected via 192.168.12.0/30 link using static routes,"R1#show ip route
+Gateway of last resort is not set
+      10.0.0.0/8 is variably subnetted, 2 subnets, 2 masks
+C        10.0.1.0/24 is directly connected, GigabitEthernet0/0
+      192.168.12.0/24 is variably subnetted, 2 subnets, 2 masks
+C        192.168.12.0/30 is directly connected, Serial0/0/0
+
+R1#show run | inc ip route
+ip route 10.0.2.0 255.255.255.0 192.168.12.2
+
+R2#show ip route
+Gateway of last resort is not set
+      10.0.0.0/8 is variably subnetted, 2 subnets, 2 masks
+C        10.0.2.0/24 is directly connected, GigabitEthernet0/0
+      192.168.12.0/24 is variably subnetted, 2 subnets, 2 masks
+C        192.168.12.0/30 is directly connected, Serial0/0/0
+
+R2#show run | inc ip route
+(no output)",R2 is missing a return static route to 10.0.1.0/24,Layer 3,Static Routing,Medium
+NET-008,Cannot establish OSPF adjacency between R1 and R2,Two routers in same subnet running OSPF area 0,"R1#show ip ospf interface brief
+Interface    PID   Area            IP Address/Mask    Cost  State Nbrs F/C
+Gi0/0        1     0               10.1.1.1/24        1     DR    0/0
+
+R2#show ip ospf interface brief
+Interface    PID   Area            IP Address/Mask    Cost  State Nbrs F/C
+Gi0/0        1     1               10.1.1.2/24        1     BDR   0/0",OSPF area mismatch (R1 is in area 0 R2 is in area 1),Layer 3,OSPF,High
+NET-009,PC cannot access FTP server but can ping it,Router with ACL applied on inbound interface from PC,"Router#show access-lists
+Extended IP access list 101
+    10 deny tcp any host 192.168.100.50 eq ftp
+    20 permit ip any any
+
+Router#show run interface GigabitEthernet0/0
+interface GigabitEthernet0/0
+ ip address 192.168.1.1 255.255.255.0
+ ip access-group 101 in",ACL 101 is explicitly blocking FTP traffic (port 21) to the server,Layer 4,ACL,Medium
+NET-010,Port Fa0/5 is down after connecting a new PC,Switch with port security enabled,"Switch#show interface Fa0/5 status
+
+Port      Name               Status       Vlan       Duplex  Speed Type
+Fa0/5                        err-disabled 10         auto    auto  10/100BaseTX
+
+Switch#show port-security interface Fa0/5
+Port Security              : Enabled
+Port Status                : Secure-down
+Violation Mode             : Shutdown
+Aging Time                 : 0 mins
+Aging Type                 : Absolute
+SecureStatic Address Aging : Disabled
+Maximum MAC Addresses      : 1
+Total MAC Addresses        : 1
+Configured MAC Addresses   : 1
+Sticky MAC Addresses       : 0
+Last Source Address:Vlan   : 0011.2233.4455:10
+Security Violation Count   : 1",Port security violation triggered err-disable state due to MAC address mismatch,Layer 2,Port Security,Medium
+NET-011,PCs in VLAN 10 and VLAN 20 cannot communicate,Layer 3 switch performing inter-VLAN routing,"CoreSw#show ip route
+Default gateway is not set
+Host               Gateway           Last Use    Total Uses  Interface
+ICMP redirect cache is empty
+
+CoreSw#show run | inc ip routing
+(no output)","'ip routing' is not enabled on the Layer 3 switch",Layer 3,Inter-VLAN Routing,Critical
+NET-012,Laptop cannot connect to corporate Wi-Fi,WLC managing APs WPA2-Enterprise configured,"WLC> show wlan 1
+WLAN Identifier.................................. 1
+Profile Name..................................... CorpWiFi
+Network Name (SSID).............................. CorpWiFi
+Status........................................... Disabled
+MAC Filtering.................................... Disabled
+Broadcast SSID................................... Enabled",WLAN profile is administratively disabled on the WLC,Layer 2,Wireless,High
+NET-013,"PC1 has IP 192.168.1.10 Default Gateway is 192.168.1.1 cannot ping off subnet",Router interface connected to PC1 switch,"Router#show ip interface brief
+Interface              IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/1     192.168.1.254   YES manual up                    up
+
+C:\>ipconfig
+IPv4 Address. . . . . . . . . . . : 192.168.1.10
+Subnet Mask . . . . . . . . . . . : 255.255.255.0
+Default Gateway . . . . . . . . . : 192.168.1.1",PC is configured with the wrong default gateway (192.168.1.1 instead of 192.168.1.254),Layer 3,Default Gateway,Medium
+NET-014,Switch ports blocking traffic network slow,Redundant links between switches STP running,"SwitchA#show spanning-tree
+VLAN0001
+  Spanning tree enabled protocol ieee
+  Root ID    Priority    32769
+             Address     0001.42A1.B123
+             This bridge is the root
+             Hello Time   2 sec  Max Age 20 sec  Forward Delay 15 sec
+
+Interface           Role Sts Cost      Prio.Nbr Type
+------------------- ---- --- --------- -------- --------------------------------
+Fa0/1               Desg FWD 19        128.1    P2p 
+Fa0/2               Desg FWD 19        128.2    P2p",STP loop or suboptimal root bridge election causing inefficient forwarding,Layer 2,STP,High
+NET-015,Ping between PC1 (10.0.0.10/24) and PC2 (10.0.0.130/25) fails,PCs on same physical switch different subnet masks configured,"PC1> ipconfig
+IPv4 Address: 10.0.0.10
+Subnet Mask: 255.255.255.0
+
+PC2> ipconfig
+IPv4 Address: 10.0.0.130
+Subnet Mask: 255.255.255.128",Subnet mask mismatch (PC1 thinks they are in the same subnet PC2 thinks they are in different subnets),Layer 3,Subnet Mismatch,Medium
+NET-016,VLAN 50 traffic not crossing trunk link,Two switches connected via GigabitEthernet trunk,"Switch1#show interfaces trunk
+
+Port        Mode         Encapsulation  Status        Native vlan
+Gig0/1      on           802.1q         trunking      1
+
+Port        Vlans allowed on trunk
+Gig0/1      10,20,30,40
+
+Port        Vlans allowed and active in management domain
+Gig0/1      10,20,30,40",VLAN 50 is not allowed on the trunk interface,Layer 2,Trunk,High
+NET-017,Router not translating inside IP addresses,Router performing NAT connected to ISP,"Router#show ip nat statistics
+Total active translations: 0 (0 static, 0 dynamic; 0 extended)
+
+Router#show run interface Gi0/0
+interface GigabitEthernet0/0
+ ip address 203.0.113.2 255.255.255.252
+ ip nat inside
+
+Router#show run interface Gi0/1
+interface GigabitEthernet0/1
+ ip address 192.168.1.1 255.255.255.0
+ ip nat inside","Outside interface (Gi0/0) is configured as 'ip nat inside' instead of 'ip nat outside'",Layer 3,NAT,Critical
+NET-018,OSPF routes not appearing in routing table,Router running OSPF,"Router#show ip protocols
+Routing Protocol is ""ospf 1""
+  Outgoing update filter list for all interfaces is not set
+  Incoming update filter list for all interfaces is not set
+  Router ID 192.168.1.1
+  Number of areas in this router is 1. 1 normal 0 stub 0 nssa
+  Maximum path: 4
+  Routing for Networks:
+    192.168.1.0 0.0.0.255 area 0
+  Passive Interface(s):
+    GigabitEthernet0/0
+    Serial0/0/0",Serial0/0/0 is configured as a passive interface preventing OSPF adjacency,Layer 3,OSPF,High
+NET-019,Cannot telnet to switch management IP,Switch configured with VTY password IP in VLAN 1,"Switch#show run | begin line vty
+line vty 0 4
+ login
+line vty 5 15
+ login
+
+Switch#show run interface vlan 1
+interface Vlan1
+ ip address 192.168.1.10 255.255.255.0
+ no ip route-cache","'login' is enabled on VTY lines but no password is set preventing login",Layer 7,Access Control,Medium
+NET-020,Inter-VLAN routing fails on router-on-a-stick,Sub-interfaces configured on router,"Router#show run interface GigabitEthernet0/0.10
+interface GigabitEthernet0/0.10
+ encapsulation dot1Q 20
+ ip address 192.168.10.1 255.255.255.0",Dot1Q encapsulation is set to VLAN 20 instead of VLAN 10 for the .10 sub-interface,Layer 2,Inter-VLAN Routing,High
+NET-021,DHCP clients receiving overlapping IP addresses,Router running DHCP for local subnet,"Router#show run | section dhcp
+ip dhcp pool LAN
+ network 10.0.0.0 255.255.255.0
+ default-router 10.0.0.1
+
+Router#show run | inc ip dhcp excluded
+(no output)",DHCP excluded addresses are missing allowing the server to assign IPs already in use (like the default gateway 10.0.0.1),Layer 3,DHCP,High
+NET-022,PC cannot ping local default gateway,"PC connected to switch port Fa0/1 gateway on Fa0/24","Switch#show interface Fa0/1
+FastEthernet0/1 is down, line protocol is down (notconnect)
+  Hardware is Fast Ethernet, address is 0011.2233.4455 (bia 0011.2233.4455)
+  MTU 1500 bytes, BW 100000 Kbit/sec, DLY 100 usec,",Physical interface is down (cable unplugged or physical issue),Layer 1,Interface down,Critical
+NET-023,"HTTP traffic blocked but HTTPS works",Router applying standard ACL,"Router#show access-lists
+Extended IP access list 110
+    10 deny tcp any any eq www
+    20 permit ip any any",ACL is explicitly denying port 80 (www/HTTP),Layer 4,ACL,Medium
+NET-024,Trunk port not forwarding traffic,Switches connected via trunk,"Switch1#show interfaces trunk
+
+Port        Mode         Encapsulation  Status        Native vlan
+Gig0/1      on           802.1q         trunking      99
+
+Switch2#show interfaces trunk
+
+Port        Mode         Encapsulation  Status        Native vlan
+Gig0/1      on           802.1q         trunking      1",Native VLAN mismatch across the trunk link (99 vs 1),Layer 2,Trunk,High
+NET-025,Static route not appearing in routing table,Static route configured to next hop,"Router#show run | inc ip route
+ip route 192.168.50.0 255.255.255.0 10.1.1.2
+
+Router#show ip interface brief
+Interface              IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0     10.1.1.1        YES manual administratively down down",Next-hop interface is down so the static route is removed from the routing table,Layer 1,Static Routing,Medium
+NET-026,Wireless clients cannot access VLAN 20 resources,AP connected to switch port,"Switch#show interface Fa0/10 switchport
+Name: Fa0/10
+Switchport: Enabled
+Administrative Mode: static access
+Operational Mode: static access
+Access Mode VLAN: 1 (default)",Switch port connected to AP is in access mode on VLAN 1 not configured as a trunk to pass multiple VLANs,Layer 2,Wireless,High
+NET-027,Router not forwarding DNS requests,PC using router as DNS server,"Router#show run | include ip dns
+(no output)
+Router#show run | include ip domain
+(no output)","'ip dns server' is not configured on the router",Layer 7,DNS,Low
+NET-028,VLANs not propagating via VTP,New switch added to network,"CoreSwitch#show vtp status
+VTP Version capable             : 1 to 3
+VTP version running             : 1
+VTP Domain Name                 : CORP
+VTP Pruning Mode                : Disabled
+VTP Traps Generation            : Disabled
+Device ID                       : 0011.2233.4455
+Configuration last modified by 10.0.0.1 at 3-1-93 00:05:43
+
+NewSwitch#show vtp status
+VTP Version capable             : 1 to 3
+VTP version running             : 1
+VTP Domain Name                 : corp
+VTP Pruning Mode                : Disabled
+VTP Traps Generation            : Disabled
+Device ID                       : 00AA.BBCC.DDEE",VTP domain name mismatch (case-sensitive: 'CORP' vs 'corp'),Layer 2,VLAN,Medium
+NET-029,ACL not blocking SSH as expected,Extended ACL applied to interface,"Router#show access-lists
+Extended IP access list 120
+    10 permit ip any any
+    20 deny tcp any host 10.1.1.1 eq 22
+
+Router#show run interface GigabitEthernet0/0
+interface GigabitEthernet0/0
+ ip address 10.1.1.1 255.255.255.0
+ ip access-group 120 in",ACL rules are processed top-down; the 'permit ip any any' rule matches first bypassing the deny SSH rule,Layer 4,ACL,High
+NET-030,PC1 cannot ping PC2 in same VLAN,Port security with MAC address filtering,"Switch#show port-security interface Fa0/2
+Port Security              : Enabled
+Port Status                : Secure-up
+Violation Mode             : Restrict
+Aging Time                 : 0 mins
+Aging Type                 : Absolute
+SecureStatic Address Aging : Disabled
+Maximum MAC Addresses      : 1
+Total MAC Addresses        : 1
+Configured MAC Addresses   : 1
+Sticky MAC Addresses       : 0
+Last Source Address:Vlan   : 0011.2233.9999:10
+Security Violation Count   : 45",Port security violation mode is restrict silently dropping packets from unapproved MAC address,Layer 2,Port Security,Medium
